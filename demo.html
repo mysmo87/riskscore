@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Driving Insights Preview</title>
+<!--
+  Host simulation only. This page stands in for the existing application so
+  the component can be checked on light and dark panels, in English and
+  Arabic. Nothing on this page is part of the component.
+-->
+<link rel="stylesheet" href="dpdi.css">
+<style>
+  :root {
+    --host-page: #eef1ef;
+    --host-panel: #ffffff;
+    --host-ink: #1b2420;
+    --host-muted: #5f6b66;
+    --host-line: #dde3e0;
+  }
+  :root[data-theme="dark"] {
+    --host-page: #0c110f;
+    --host-panel: #151c19;
+    --host-ink: #e4ebe7;
+    --host-muted: #94a19b;
+    --host-line: #26302c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--host-page);
+    color: var(--host-ink);
+    font-family: "Dubai", "Segoe UI", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+  }
+  .host-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: var(--host-muted);
+  }
+  .host-bar fieldset { display: flex; gap: 4px; align-items: center; border: 0; margin: 0; padding: 0; }
+  .host-bar legend { float: inline-start; margin-inline-end: 6px; padding: 0; }
+  .host-bar button {
+    font: inherit; color: var(--host-ink); background: var(--host-panel);
+    border: 1px solid var(--host-line); border-radius: 6px; padding: 4px 10px; cursor: pointer;
+  }
+  .host-bar button[aria-pressed="true"] { border-color: currentColor; font-weight: 600; }
+  .host-bar label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  .host-stage { display: flex; justify-content: center; padding: 8px 16px 32px; }
+  .host-panel {
+    background: var(--host-panel);
+    border: 1px solid var(--host-line);
+    border-radius: 12px;
+    padding: 20px;
+    width: 100%;
+    max-width: 500px;
+  }
+  .host-slot { position: relative; width: 100%; max-width: 460px; margin: 0 auto; }
+  .host-guides .host-slot::after {
+    content: ""; position: absolute; inset: 0 auto auto 0;
+    width: 460px; max-width: 100%; height: 450px;
+    outline: 1px dashed #d43f3a; outline-offset: 0; pointer-events: none;
+  }
+  .host-size { margin-top: 10px; text-align: center; font-size: 11px; color: var(--host-muted); font-variant-numeric: tabular-nums; }
+  .host-log { max-width: 500px; margin: 0 auto; padding: 0 16px 24px; font: 11px/1.5 ui-monospace, Menlo, monospace; color: var(--host-muted); white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+  <div class="host-bar" role="toolbar" aria-label="Preview controls">
+    <fieldset><legend>Language</legend>
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="ar" aria-pressed="false">عربي</button>
+    </fieldset>
+    <fieldset><legend>Host theme</legend>
+      <button type="button" data-theme-set="light" aria-pressed="true">Light</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+    </fieldset>
+    <label><input type="checkbox" id="guides"> 460 × 450 guide</label>
+    <label><input type="checkbox" id="fixture"> QA: risk slot fixture</label>
+  </div>
+
+  <div class="host-stage">
+    <div class="host-panel">
+      <!-- The only markup the host needs -->
+      <div class="host-slot"><div id="driver-insights"></div></div>
+      <div class="host-size" id="size"></div>
+    </div>
+  </div>
+  <div class="host-log" id="log"></div>
+
+  <script src="dpdi-data.js"></script>
+  <script src="dpdi.js"></script>
+  <script>
+    (function () {
+      var card = DPDriverInsights.mount("#driver-insights", { data: window.DPDI_DATA });
+      var root = document.documentElement;
+      var el = document.getElementById("driver-insights");
+
+      function press(sel, attr, val) {
+        document.querySelectorAll(sel).forEach(function (b) {
+          b.setAttribute("aria-pressed", b.getAttribute(attr) === val ? "true" : "false");
+        });
+      }
+      function size() {
+        var r = el.getBoundingClientRect();
+        document.getElementById("size").textContent = "Component: " + Math.round(r.width) + " × " + Math.round(r.height) + " px";
+      }
+
+      // The host app owns language and theme; the card follows them automatically.
+      document.querySelectorAll("[data-lang]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var l = b.getAttribute("data-lang");
+          root.lang = l;
+          root.dir = l === "ar" ? "rtl" : "ltr";
+          press("[data-lang]", "data-lang", l);
+          setTimeout(size, 50);
+        });
+      });
+      document.querySelectorAll("[data-theme-set]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var t = b.getAttribute("data-theme-set");
+          root.setAttribute("data-theme", t);
+          press("[data-theme-set]", "data-theme-set", t);
+        });
+      });
+      document.getElementById("guides").addEventListener("change", function (e) {
+        document.body.classList.toggle("host-guides", e.target.checked);
+      });
+
+      // Layout QA only. Returns a fixed value with no link to the scenario,
+      // and labels itself so it can never be mistaken for a model output.
+      var qaFixture = {
+        debounce: 250,
+        predict: function () {
+          return new Promise(function (resolve) {
+            setTimeout(function () {
+              resolve({ validated: true, model: { name: "QA fixture, not a model output", version: "" }, relativeChange: -0.1 });
+            }, 300);
+          });
+        }
+      };
+      document.getElementById("fixture").addEventListener("change", function (e) {
+        card.setRiskModel(e.target.checked ? qaFixture : null);
+        setTimeout(size, 50);
+      });
+
+      el.addEventListener("dpdi:change", function (e) {
+        var d = e.detail;
+        document.getElementById("log").textContent =
+          "dpdi:change  reduction=" + Math.round(d.reduction * 100) + "%  selected=" +
+          d.categories.filter(function (c) { return c.selected; }).map(function (c) { return c.id; }).join(",") +
+          "  savings=" + d.savings + "  remaining=" + d.remainingFines;
+        size();
+      });
+      size();
+      window.addEventListener("resize", size);
+    })();
+  </script>
+</body>
+</html>
