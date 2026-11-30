@@ -67,6 +67,34 @@
     outline: 1px dashed #d43f3a; outline-offset: 0; pointer-events: none;
   }
   .host-size { margin-top: 10px; text-align: center; font-size: 11px; color: var(--host-muted); font-variant-numeric: tabular-nums; }
+  /* Glass style needs something behind it: a soft, slowly drifting colour scene. */
+  .host-stage { position: relative; }
+  .host-scene { display: none; }
+  .host-glass .host-scene {
+    display: block; position: absolute; inset: 0 16px 16px; overflow: hidden; border-radius: 28px;
+    background: #e4efe9;
+  }
+  :root[data-theme="dark"] .host-glass .host-scene { background: #07130e; }
+  .host-scene i {
+    position: absolute; border-radius: 50%; filter: blur(8px); opacity: .9;
+    animation: host-drift 18s ease-in-out infinite alternate;
+  }
+  .host-scene i:nth-child(1) { width: 300px; height: 300px; left: calc(50% - 300px); top: 30px; background: radial-gradient(circle at 35% 35%, #2fc489, #0a7a4b 70%); }
+  .host-scene i:nth-child(2) { width: 220px; height: 220px; left: calc(50% + 70px); top: 170px; background: radial-gradient(circle at 40% 40%, #ffd88a, #e3a12e 70%); animation-duration: 22s; }
+  .host-scene i:nth-child(3) { width: 180px; height: 180px; left: calc(50% - 60px); top: 330px; background: radial-gradient(circle at 40% 40%, #8fd3ff, #2b7fd6 72%); animation-duration: 26s; }
+  .host-scene i:nth-child(4) { width: 120px; height: 120px; left: calc(50% + 150px); top: 10px; background: radial-gradient(circle at 40% 40%, #b9f3dc, #33b98a 72%); animation-duration: 20s; }
+  .host-scene b {
+    position: absolute; left: -10%; right: -10%; height: 2px; top: 52%;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,.85) 0 36px, transparent 36px 64px);
+    transform: rotate(-12deg); opacity: .8;
+  }
+  .host-scene b + b { top: 60%; }
+  :root[data-theme="dark"] .host-scene i { opacity: .7; }
+  @keyframes host-drift { to { transform: translate(40px, -30px) scale(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .host-scene i { animation: none; } }
+  .host-glass .host-panel { position: relative; background: transparent; border-color: transparent; }
+  .host-glass .host-size { color: var(--host-ink); opacity: .75; }
+
   .host-log { max-width: 500px; margin: 0 auto; padding: 0 16px 24px; font: 11px/1.5 ui-monospace, Menlo, monospace; color: var(--host-muted); white-space: pre-wrap; word-break: break-all; }
 </style>
 </head>
@@ -80,11 +108,16 @@
       <button type="button" data-theme-set="light" aria-pressed="true">Light</button>
       <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
     </fieldset>
+    <fieldset><legend>Style</legend>
+      <button type="button" data-variant="flat" aria-pressed="true">Flat</button>
+      <button type="button" data-variant="glass" aria-pressed="false">Glass</button>
+    </fieldset>
     <label><input type="checkbox" id="guides"> 460 × 450 guide</label>
     <label><input type="checkbox" id="fixture"> QA: risk slot fixture</label>
   </div>
 
   <div class="host-stage">
+    <div class="host-scene" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><b></b></div>
     <div class="host-panel">
       <!-- The only markup the host needs -->
       <div class="host-slot"><div id="driver-insights"></div></div>
@@ -128,6 +161,18 @@
           press("[data-theme-set]", "data-theme-set", t);
         });
       });
+      document.querySelectorAll("[data-variant]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var v = b.getAttribute("data-variant");
+          card.setVariant(v);
+          document.body.classList.toggle("host-glass", v === "glass");
+          press("[data-variant]", "data-variant", v);
+          setTimeout(size, 50);
+        });
+      });
+      // Open straight in glass style with demo.html?style=glass
+      if (/[?&]style=glass\b/.test(location.search)) document.querySelector('[data-variant="glass"]').click();
+
       document.getElementById("guides").addEventListener("change", function (e) {
         document.body.classList.toggle("host-guides", e.target.checked);
       });

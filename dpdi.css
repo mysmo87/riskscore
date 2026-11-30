@@ -12,6 +12,10 @@
  *   --dpdi-warn        worsening-trend accent
  *   --dpdi-fs          base font size (default scales 10.5px to 13px with width)
  *   --dpdi-tip-bg / --dpdi-tip-ink   tooltip colours
+ *
+ * Variants: the default is flat and fully transparent. Adding the class
+ * dpdi--glass (mount option variant: "glass") turns the card into a frosted
+ * "liquid glass" panel; those rules are grouped at the end of this file.
  */
 
 .dpdi {
@@ -394,7 +398,9 @@
 }
 
 .dpdi .dpdi-range {
-  --dpdi-fill: 50%;
+  --dpdi-r: 0.5;
+  --dpdi-thumb: 14px;
+  --dpdi-fill: calc(var(--dpdi-thumb) / 2 + (100% - var(--dpdi-thumb)) * var(--dpdi-r));
   appearance: none;
   -webkit-appearance: none;
   display: block;
@@ -469,10 +475,15 @@
 }
 
 .dpdi .dpdi-quick {
+  position: relative;
   display: flex;
   border: 1px solid var(--dpdi-line);
   border-radius: 7px;
   overflow: hidden;
+}
+
+.dpdi .dpdi-quick-ind {
+  display: none;
 }
 
 .dpdi .dpdi-quick .dpdi-btn {
@@ -760,5 +771,313 @@
 
   .dpdi .dpdi-bar-save {
     background: Highlight;
+  }
+}
+
+/* ==================================================================== */
+/* Glass variant (opt-in): frosted "liquid glass" panel                  */
+/* Best over an image, video or colourful background: the panel blurs   */
+/* and saturates whatever sits behind it.                                */
+/* ==================================================================== */
+
+@property --dpdi-mx {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 22%;
+}
+
+@property --dpdi-my {
+  syntax: "<length-percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+.dpdi.dpdi--glass {
+  --dpdi-glass: rgba(255, 255, 255, 0.5);
+  --dpdi-glass-knob: rgba(255, 255, 255, 0.94);
+  --dpdi-glass-hi: rgba(255, 255, 255, 0.6);
+  --dpdi-glass-edge: rgba(255, 255, 255, 0.85);
+  --dpdi-glass-rim: rgba(255, 255, 255, 0.9);
+  --dpdi-glass-rim-soft: rgba(255, 255, 255, 0.16);
+  --dpdi-glass-sheen: rgba(255, 255, 255, 0.5);
+  --dpdi-glass-depth: 0 22px 50px -18px rgba(12, 40, 28, 0.35), 0 2px 8px rgba(12, 40, 28, 0.06);
+  --dpdi-glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.15);
+  --dpdi-hover: rgba(255, 255, 255, 0.3);
+  --dpdi-line: color-mix(in srgb, currentColor 11%, transparent);
+
+  padding: 14px clamp(12px, 4%, 18px) 13px;
+  border-radius: 24px;
+  background: var(--dpdi-glass);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  backdrop-filter: blur(24px) saturate(185%);
+  box-shadow: var(--dpdi-glass-depth), var(--dpdi-glass-inset);
+  isolation: isolate;
+  transition: --dpdi-mx 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), --dpdi-my 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.dpdi.dpdi--glass.dpdi--dark {
+  --dpdi-green: #62e3a4;
+  --dpdi-glass: rgba(12, 26, 20, 0.36);
+  --dpdi-glass-knob: rgba(226, 244, 235, 0.92);
+  --dpdi-glass-hi: rgba(255, 255, 255, 0.13);
+  --dpdi-glass-edge: rgba(255, 255, 255, 0.32);
+  --dpdi-glass-rim: rgba(255, 255, 255, 0.5);
+  --dpdi-glass-rim-soft: rgba(255, 255, 255, 0.05);
+  --dpdi-glass-sheen: rgba(255, 255, 255, 0.13);
+  --dpdi-glass-depth: 0 28px 60px -20px rgba(0, 0, 0, 0.6);
+  --dpdi-glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --dpdi-hover: rgba(255, 255, 255, 0.07);
+}
+
+/* Specular sheen; follows the pointer, rests at the top-left. */
+.dpdi.dpdi--glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(280px circle at var(--dpdi-mx) var(--dpdi-my), var(--dpdi-glass-sheen), transparent 62%);
+  opacity: 0.6;
+  transition: opacity 0.5s;
+}
+
+.dpdi.dpdi--glass.dpdi-lit::before {
+  opacity: 1;
+}
+
+/* Rim light: a hairline that catches light on opposite corners. */
+.dpdi.dpdi--glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(140deg, var(--dpdi-glass-rim), var(--dpdi-glass-rim-soft) 30%, var(--dpdi-glass-rim-soft) 70%, var(--dpdi-glass-rim));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.dpdi.dpdi--glass > .dpdi-in {
+  position: relative;
+  z-index: 1;
+  gap: 0.8em;
+}
+
+/* Rows become glass pills when selected. */
+.dpdi.dpdi--glass .dpdi-row {
+  border-radius: 14px;
+  transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s;
+}
+
+.dpdi.dpdi--glass .dpdi-row[aria-pressed="true"] {
+  background: var(--dpdi-glass-hi);
+  border-color: color-mix(in srgb, var(--dpdi-green) 45%, var(--dpdi-glass-edge));
+  box-shadow: inset 0 1px 0 var(--dpdi-glass-edge), 0 8px 20px -12px color-mix(in srgb, var(--dpdi-green) 75%, transparent);
+}
+
+.dpdi.dpdi--glass .dpdi-bar {
+  block-size: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.06);
+}
+
+.dpdi.dpdi--glass .dpdi-bar > span,
+.dpdi.dpdi--glass .dpdi-bar-save:not(.dpdi-gap) {
+  border-radius: 999px;
+}
+
+.dpdi.dpdi--glass .dpdi-bar-save {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--dpdi-green) 55%, transparent);
+}
+
+/* Slider: lens-shaped glass thumb that swells while dragged. */
+.dpdi.dpdi--glass .dpdi-range {
+  --dpdi-thumb: 26px;
+  block-size: 1.55em;
+}
+
+.dpdi.dpdi--glass .dpdi-range::-webkit-slider-runnable-track {
+  block-size: 6px;
+  background: linear-gradient(to right, var(--dpdi-green) 0 var(--dpdi-fill), color-mix(in srgb, currentColor 11%, transparent) var(--dpdi-fill) 100%);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.07);
+}
+
+.dpdi.dpdi--glass[dir="rtl"] .dpdi-range::-webkit-slider-runnable-track {
+  background: linear-gradient(to left, var(--dpdi-green) 0 var(--dpdi-fill), color-mix(in srgb, currentColor 11%, transparent) var(--dpdi-fill) 100%);
+}
+
+.dpdi.dpdi--glass .dpdi-range::-webkit-slider-thumb {
+  inline-size: 26px;
+  block-size: 18px;
+  margin-block-start: -6px;
+  border: 1px solid var(--dpdi-glass-edge);
+  border-radius: 999px;
+  background: var(--dpdi-glass-knob);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -3px 6px rgba(0, 0, 0, 0.08);
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.dpdi.dpdi--glass .dpdi-range:active::-webkit-slider-thumb {
+  transform: scale(1.28);
+}
+
+.dpdi.dpdi--glass .dpdi-range::-moz-range-track {
+  block-size: 6px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+
+.dpdi.dpdi--glass .dpdi-range::-moz-range-progress {
+  block-size: 6px;
+}
+
+.dpdi.dpdi--glass .dpdi-range::-moz-range-thumb {
+  inline-size: 26px;
+  block-size: 18px;
+  border: 1px solid var(--dpdi-glass-edge);
+  border-radius: 999px;
+  background: var(--dpdi-glass-knob);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+.dpdi.dpdi--glass .dpdi-range:disabled::-webkit-slider-thumb {
+  background: var(--dpdi-glass-hi);
+}
+
+/* Quick options: a capsule with a glass lens that glides between choices. */
+.dpdi.dpdi--glass .dpdi-quick {
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  overflow: visible;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.07), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.dpdi.dpdi--glass .dpdi-quick .dpdi-btn {
+  position: relative;
+  z-index: 1;
+  border-radius: 999px;
+  padding: 0.34em 0.4em;
+}
+
+.dpdi.dpdi--glass .dpdi-quick .dpdi-btn + .dpdi-btn {
+  border-inline-start: 0;
+}
+
+.dpdi.dpdi--glass .dpdi-quick .dpdi-btn[aria-pressed="true"] {
+  background: transparent;
+}
+
+.dpdi.dpdi--glass .dpdi-quick-ind {
+  display: block;
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 0;
+  border: 1px solid var(--dpdi-glass-edge);
+  border-radius: 999px;
+  background: var(--dpdi-glass-hi);
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.25), inset 0 1px 0 var(--dpdi-glass-edge);
+  opacity: 0;
+  transition: left 0.55s cubic-bezier(0.3, 1.3, 0.45, 1), width 0.55s cubic-bezier(0.3, 1.3, 0.45, 1), opacity 0.2s;
+}
+
+.dpdi.dpdi--glass .dpdi-quick-ind.dpdi-on {
+  opacity: 1;
+}
+
+.dpdi.dpdi--glass .dpdi-quick-ind.dpdi-noanim {
+  transition: opacity 0.2s;
+}
+
+.dpdi.dpdi--glass .dpdi-quick-ind.dpdi-squish {
+  animation: dpdi-squish 0.55s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+
+@keyframes dpdi-squish {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.1, 0.86); }
+  70% { transform: scale(0.98, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+
+/* Savings figure: luminous green with a light sweep whenever it changes. */
+.dpdi.dpdi--glass .dpdi-big .dpdi-num {
+  background: linear-gradient(100deg, var(--dpdi-green) 0 42%, color-mix(in srgb, var(--dpdi-green) 30%, #fff) 50%, var(--dpdi-green) 58% 100%);
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 16px color-mix(in srgb, var(--dpdi-green) 32%, transparent));
+}
+
+.dpdi.dpdi--glass .dpdi-big.dpdi-shine .dpdi-num {
+  animation: dpdi-shine 1.1s cubic-bezier(0.3, 0.6, 0.3, 1);
+}
+
+@keyframes dpdi-shine {
+  from { background-position: 0 0; }
+  to { background-position: 100% 0; }
+}
+
+/* Frosted tooltips. */
+.dpdi.dpdi--glass .dpdi-tip {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: rgba(16, 28, 22, 0.74);
+  color: #fff;
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.45);
+}
+
+.dpdi.dpdi--glass.dpdi--dark .dpdi-tip {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(240, 248, 244, 0.8);
+  color: #0d1a13;
+}
+
+/* Without backdrop blur, fall back to a denser panel so text stays legible. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dpdi.dpdi--glass {
+    --dpdi-glass: rgba(255, 255, 255, 0.86);
+  }
+
+  .dpdi.dpdi--glass.dpdi--dark {
+    --dpdi-glass: rgba(12, 26, 20, 0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dpdi.dpdi--glass,
+  .dpdi.dpdi--glass::before {
+    transition: none !important;
+  }
+
+  .dpdi.dpdi--glass * {
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .dpdi.dpdi--glass {
+    border: 1px solid CanvasText;
+  }
+
+  .dpdi.dpdi--glass::before,
+  .dpdi.dpdi--glass::after {
+    display: none;
+  }
+
+  .dpdi.dpdi--glass .dpdi-big .dpdi-num {
+    color: CanvasText;
+    background: none;
   }
 }

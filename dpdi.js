@@ -10,7 +10,9 @@
  *   <script src="dpdi-data.js"></script>
  *   <script src="dpdi.js"></script>
  *
- *   or: var card = DPDriverInsights.mount(el, { data, lang, riskModel, onChange });
+ *   or: var card = DPDriverInsights.mount(el, { data, lang, variant, riskModel, onChange });
+ *
+ *   variant: "flat" (default, fully transparent) or "glass" (frosted liquid-glass panel).
  *
  * See README.md for the data schema and the SAS risk-model interface.
  */
@@ -376,6 +378,7 @@
       reduction: this.model.defaults.reduction
     };
     this.lang = this.opts.lang && STRINGS[this.opts.lang] ? this.opts.lang : detectLang(el);
+    this.variant = this.opts.variant === "glass" ? "glass" : "flat";
     this.riskModel = this.opts.riskModel || null;
     this.risk = { state: "off", result: null };
     this.riskSeq = 0;
@@ -383,6 +386,7 @@
     this._observers = [];
 
     el.classList.add("dpdi");
+    this._applyVariant();
     this._build();
     this._bind();
     this._observe();
@@ -515,7 +519,7 @@
       '<div class="dpdi-sim">' +
       '<div class="dpdi-sim-head"><span class="dpdi-sim-label" id="' + id + '-sl"></span><span class="dpdi-sim-val" aria-hidden="true"></span></div>' +
       '<input class="dpdi-range" type="range" min="0" max="100" step="5" aria-labelledby="' + id + '-sl">' +
-      '<div class="dpdi-quick" role="group" aria-label="' + esc(L.quick) + '">' + quick + "</div>" +
+      '<div class="dpdi-quick" role="group" aria-label="' + esc(L.quick) + '"><span class="dpdi-quick-ind" aria-hidden="true"></span>' + quick + "</div>" +
       "</div>" +
       '<div class="dpdi-out">' +
       '<div class="dpdi-hero">' +
@@ -546,6 +550,8 @@
       simVal: q(".dpdi-sim-val"),
       range: q(".dpdi-range"),
       quick: Array.prototype.slice.call(this.el.querySelectorAll(".dpdi-quick .dpdi-btn")),
+      ind: q(".dpdi-quick-ind"),
+      big: q(".dpdi-big"),
       num: q(".dpdi-num"),
       pct: q('[data-s="pct"]'),
       avoided: q('[data-s="avoided"]'),
@@ -608,6 +614,25 @@
     });
 
     /* Tooltips: mouse hover and keyboard focus. Touch users get them by tapping the info icon. */
+    /* Glass variant: a specular highlight that follows the pointer. */
+    this._on(el, "pointermove", function (e) {
+      if (self.variant !== "glass" || e.pointerType === "touch") return;
+      self._px = e.clientX;
+      self._py = e.clientY;
+      if (self._sheenRaf) return;
+      self._sheenRaf = (global.requestAnimationFrame || setTimeout)(function () {
+        self._sheenRaf = 0;
+        if (!self.$ || self.variant !== "glass") return;
+        var r = el.getBoundingClientRect();
+        el.style.setProperty("--dpdi-mx", Math.round(self._px - r.left) + "px");
+        el.style.setProperty("--dpdi-my", Math.round(self._py - r.top) + "px");
+        el.classList.add("dpdi-lit");
+      });
+    });
+    this._on(el, "pointerleave", function () {
+      el.classList.remove("dpdi-lit");
+    });
+
     this._on(el, "pointerover", function (e) {
       if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
       var t = e.target.closest ? e.target.closest("[data-dpdi-tip]") : null;
@@ -670,6 +695,13 @@
       var host = this.el.parentElement && this.el.parentElement.closest("[lang]");
       if (host && host !== doc.documentElement) mo.observe(host, opts);
       this._observers.push(mo);
+    }
+    if (typeof ResizeObserver === "function") {
+      var ro = new ResizeObserver(function () {
+        self._placeIndicator(true);
+      });
+      ro.observe(this.el);
+      this._observers.push(ro);
     }
     if (global.matchMedia) {
       var mq = global.matchMedia("(prefers-color-scheme: dark)");
@@ -776,6 +808,54 @@
     this.lang = lang;
     this._rebuild();
     return this;
+  };
+
+  P.setVariant = function (variant) {
+    this.variant = variant === "glass" ? "glass" : "flat";
+    this.opts.variant = this.variant;
+    this._applyVariant();
+    this._placeIndicator(true);
+    return this;
+  };
+
+  P._applyVariant = function () {
+    var glass = this.variant === "glass";
+    this.el.classList.toggle("dpdi--glass", glass);
+    if (!glass) {
+      this.el.classList.remove("dpdi-lit");
+      this.el.style.removeProperty("--dpdi-mx");
+      this.el.style.removeProperty("--dpdi-my");
+    }
+  };
+
+  /* Glass variant: slide the lens-shaped indicator under the active quick option. */
+  P._placeIndicator = function (noAnim) {
+    var $ = this.$;
+    if (!$ || !$.ind || this.variant !== "glass") return;
+    var s = this.state;
+    var ind = $.ind;
+    var btn = null;
+    if (s.selected.length) {
+      $.quick.forEach(function (b) {
+        if (Number(b.getAttribute("data-v")) === s.reduction) btn = b;
+      });
+    }
+    if (!btn || !btn.offsetWidth) {
+      ind.classList.remove("dpdi-on");
+      return;
+    }
+    var wasOn = ind.classList.contains("dpdi-on");
+    var left = btn.offsetLeft;
+    var moved = wasOn && parseFloat(ind.style.left) !== left;
+    ind.classList.toggle("dpdi-noanim", !!noAnim || !wasOn);
+    ind.style.left = left + "px";
+    ind.style.width = btn.offsetWidth + "px";
+    ind.classList.add("dpdi-on");
+    if (moved && !noAnim && !reduceMotion()) {
+      ind.classList.remove("dpdi-squish");
+      void ind.offsetWidth;
+      ind.classList.add("dpdi-squish");
+    }
   };
 
   P.setRiskModel = function (model) {
@@ -902,15 +982,22 @@
     $.range.disabled = off;
     if (String($.range.value) !== String(s.reduction)) $.range.value = s.reduction;
     $.range.setAttribute("aria-valuetext", s.reduction + "%");
-    $.range.style.setProperty("--dpdi-fill", "calc(7px + (100% - 14px) * " + r + ")");
+    $.range.style.setProperty("--dpdi-r", String(r));
     $.quick.forEach(function (b) {
       b.disabled = off;
       b.setAttribute("aria-pressed", !off && Number(b.getAttribute("data-v")) === s.reduction ? "true" : "false");
     });
+    this._placeIndicator(instant);
 
     // C. Savings
     var pct = sc.savingsShare * 100;
     this._approx = Math.abs(sc.violationsAvoided - Math.round(sc.violationsAvoided)) > 1e-9;
+    if (this.variant === "glass" && !instant && this._lastSavings != null && sc.savings !== this._lastSavings && !reduceMotion()) {
+      $.big.classList.remove("dpdi-shine");
+      void $.big.offsetWidth;
+      $.big.classList.add("dpdi-shine");
+    }
+    this._lastSavings = sc.savings;
     this.tweens.savings.to(sc.savings, instant);
     this.tweens.pct.to(pct, instant);
     this.tweens.avoided.to(sc.violationsAvoided, instant);
@@ -1096,7 +1183,9 @@
     this._listeners = [];
     this._observers = [];
     this.el.innerHTML = "";
-    this.el.classList.remove("dpdi", "dpdi--dark");
+    this.el.classList.remove("dpdi", "dpdi--dark", "dpdi--glass", "dpdi-lit");
+    this.el.style.removeProperty("--dpdi-mx");
+    this.el.style.removeProperty("--dpdi-my");
     ["dir", "lang", "role", "aria-labelledby"].forEach(function (a) {
       this.el.removeAttribute(a);
     }, this);
@@ -1117,7 +1206,11 @@
     Array.prototype.forEach.call(doc.querySelectorAll("[data-dpdi]"), function (el) {
       if (instances && instances.get(el)) return;
       var src = el.getAttribute("data-dpdi-source") || "DPDI_DATA";
-      mount(el, { data: global[src], lang: el.getAttribute("data-dpdi-lang") || undefined });
+      mount(el, {
+        data: global[src],
+        lang: el.getAttribute("data-dpdi-lang") || undefined,
+        variant: el.getAttribute("data-dpdi-variant") || undefined
+      });
     });
   }
 

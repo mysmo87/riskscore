@@ -4,9 +4,11 @@ A compact, embeddable card for the Dubai Police Driver Risk Score initiative. It
 
 ![Preview: English on a light panel, Arabic with two categories selected, English on a dark panel](preview.png)
 
+![Glass style preview: English over a light backdrop, Arabic over a dark backdrop](preview-glass.png)
+
 All data shown is fictional demonstration data.
 
-**Live demo:** https://mysmo87.github.io/riskscore/ (served by GitHub Pages from `main`).
+**Live demo:** https://mysmo87.github.io/riskscore/ (served by GitHub Pages from `main`). Open the glass style directly with https://mysmo87.github.io/riskscore/demo.html?style=glass
 
 - Footprint: 460 px wide, 418 px tall (440 px with the optional risk row). Within 1/8 of a 1920 × 1080 screen.
 - Transparent: no background, border, shadow or gradient on the card itself.
@@ -21,7 +23,7 @@ All data shown is fictional demonstration data.
 | `dpdi.js` | Component logic. Exposes one global: `window.DPDriverInsights`. |
 | `dpdi-data.js` | Demonstration data (`window.DPDI_DATA`). Replace with real data or an API response. |
 | `dpdi-sas-adapter.js` | Optional template for connecting the SAS Driver Risk Score model. Not loaded by default. |
-| `demo.html` | Host simulation for previewing light/dark and EN/AR. Not part of the component. |
+| `demo.html` | Host simulation for previewing light/dark, EN/AR and flat/glass. Not part of the component. |
 | `index.html` | Redirects the GitHub Pages site root to `demo.html`. Not part of the component. |
 
 ## Embed
@@ -41,6 +43,7 @@ All data shown is fictional demonstration data.
 var card = DPDriverInsights.mount("#driver-insights", {
   data: apiResponse,          // same shape as dpdi-data.js
   lang: "ar",                 // optional; default follows the nearest [lang] / <html lang>
+  variant: "flat",            // optional: "flat" (default) | "glass"
   theme: "auto",              // optional: "auto" | "light" | "dark"
   riskModel: null,            // optional; see "SAS Driver Risk Score" below
   onChange: function (scenario) { /* analytics hook */ }
@@ -66,6 +69,17 @@ To align exactly with the app's palette, set these on the mount element or any a
 | `--dpdi-warn` | `#b45309` (dark panels `#f2a54e`) | Worsening trend |
 | `--dpdi-fs` | `clamp(10.5px, 2.83cqi, 13px)` | Base font size |
 | `--dpdi-tip-bg`, `--dpdi-tip-ink` | near-black / white | Tooltip colours |
+
+## Styles
+
+| Variant | Look | Use when |
+|---|---|---|
+| `flat` (default) | Fully transparent, hairlines only, inherits the host panel | The card sits inside an existing panel or card |
+| `glass` | Frosted "liquid glass" panel: background blur and saturation, rim light, pointer-following sheen, a glass marker that glides between the quick options, a light sweep across the savings figure when it changes, frosted tooltips | The card floats over imagery, video, a map or a colourful background |
+
+Choose it with `variant: "glass"`, `data-dpdi-variant="glass"` on an auto-mounted element, or `card.setVariant("glass")` at runtime. The glass panel stays within the same 460 × 450 budget (444 px maximum, including the optional risk row). Without `backdrop-filter` support it falls back to a denser panel, and all motion is removed under `prefers-reduced-motion`.
+
+Note that the glass style deliberately adds a background, shadow and gradients, so use the flat style wherever the card must be fully transparent.
 
 ## Data schema
 
@@ -110,6 +124,7 @@ Assumptions, also stated in the card's info tooltip: the last 12 months represen
 | `card.update(data)` | Replace the data (keeps the current selection where possible) |
 | `card.setState({ selected, reduction })` | Drive the simulation from outside |
 | `card.setLang("en" \| "ar")` | Switch language; otherwise follows the host's `lang` |
+| `card.setVariant("flat" \| "glass")` | Switch style |
 | `card.reset()` | Back to `defaults` |
 | `card.getScenario()` | Current inputs and results as a plain object |
 | `card.setRiskModel(model)` | Attach or detach the risk model adapter |
